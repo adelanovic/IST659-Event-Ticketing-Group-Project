@@ -31,7 +31,7 @@ def _secret_key():
 
 _load_env_file()
 
-SITE_NAME = os.environ.get("SITE_NAME", "Concert Tickets")
+SITE_NAME = os.environ.get("SITE_NAME", "Event Tickets")
 SECRET_KEY = _secret_key()
 
 
@@ -49,7 +49,7 @@ def _database_url():
             port=int(os.environ.get("DB_PORT", 1433)),
             database=os.environ.get("DB_NAME", "event_tickets"),
         )
-    return f"sqlite:///{(HERE / 'concert_tickets.db').as_posix()}"
+    return f"sqlite:///{(HERE / 'event_tickets.db').as_posix()}"
 
 
 DATABASE_URL = _database_url()

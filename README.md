@@ -1,4 +1,4 @@
-# Concert Tickets: Venue & Customer Ticketing Platform
+# Event Tickets: Venue & Customer Ticketing Platform
 
 IST659 group project (Fall 2026, Group 2). A relational SQL Server database and web
 application for concert ticketing, built from a sample of upcoming Ticketmaster events.
@@ -66,7 +66,7 @@ folder (the one with `data` and `sql`), copy the CSVs into SQL Server:
 .\sql\copy_csvs_to_sqlserver.bat
 ```
 
-Then open `sql\concert_tickets_up_down.sql` in Azure Data Studio and click **Run**
+Then open `sql\event_tickets_up_down.sql` in Azure Data Studio and click **Run**
 (connection: `localhost,1433`, SQL Login, user `sa`, the `MSSQL_SA_PASSWORD` from
 `learn-databases\docker-compose.yaml`, Trust server certificate = True). It builds
 the `event_tickets` database; the last result shows genres 34, venues 946, artists

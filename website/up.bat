@@ -1,6 +1,6 @@
 @echo off
 rem Start the website in Docker. Before the first start: start learn-databases,
-rem run sql\copy_csvs_to_sqlserver.bat, then run sql\concert_tickets_up_down.sql.
+rem run sql\copy_csvs_to_sqlserver.bat, then run sql\event_tickets_up_down.sql.
 cd /d "%~dp0"
 docker compose up -d --build || exit /b 1
 echo.

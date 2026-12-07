@@ -1,6 +1,6 @@
 """Runs once when the website container starts, before the web server.
 
-1. Waits for SQL Server and checks that sql/concert_tickets_up_down.sql has built
+1. Waits for SQL Server and checks that sql/event_tickets_up_down.sql has built
    the database (the website never creates tables itself).
 2. If DEMO_ACCOUNTS=1, adds two demo logins, like any visitor signing up would.
    Each is skipped if it already exists.

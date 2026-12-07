@@ -1,5 +1,5 @@
 # The website only. SQL Server runs separately from learn-databases, and the
-# event_tickets database is built by sql/concert_tickets_up_down.sql (run it first).
+# event_tickets database is built by sql/event_tickets_up_down.sql (run it first).
 # This joins learn-databases' network and reaches SQL Server at hostname "mssql".
 #
 #   up.bat     start the site
@@ -8,7 +8,7 @@
 services:
   web:
     build: .
-    image: concert-tickets-web
+    image: event-tickets-web
     env_file: .env
     environment:
       DB_HOST: mssql          # container name on learndb_net (overrides DB_HOST in .env)

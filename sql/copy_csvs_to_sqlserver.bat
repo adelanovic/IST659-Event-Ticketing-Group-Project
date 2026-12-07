@@ -17,7 +17,7 @@ rem ----------------------------------------------------------------------------
 
 if not "%~1"=="" set "CSV_DIR=%~1"
 set TARGET=/var/opt/mssql/import
-set "STAGE=%TEMP%\concert_tickets_import"
+set "STAGE=%TEMP%\event_tickets_import"
 
 for %%f in (genres venues artists events event_artists) do (
     if not exist "%CSV_DIR%\%%f.csv" (
@@ -40,4 +40,4 @@ rem Let the SQL Server process (user mssql) read the files.
 docker exec -u root %CONTAINER% chmod -R a+rX %TARGET%
 rmdir /s /q "%STAGE%"
 echo Copied 5 CSV files from "%CSV_DIR%" to %CONTAINER%:%TARGET%
-echo Now run sql\concert_tickets_up_down.sql in Azure Data Studio.
+echo Now run sql\event_tickets_up_down.sql in Azure Data Studio.

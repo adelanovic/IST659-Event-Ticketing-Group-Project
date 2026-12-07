@@ -1,4 +1,4 @@
-# Concert Tickets website
+# Event Tickets website
 
 Registration and login for two kinds of accounts:
 
@@ -8,7 +8,7 @@ Registration and login for two kinds of accounts:
   each venue can be claimed once) or adds a new venue. Its page lists its events.
 
 Data lives in the `event_tickets` database on SQL Server, which the team's
-UP/DOWN script (`sql/concert_tickets_up_down.sql`) builds and loads. The website
+UP/DOWN script (`sql/event_tickets_up_down.sql`) builds and loads. The website
 never creates or changes tables; on start it only checks the script has been run.
 Passwords are stored only as Argon2id hashes.
 
@@ -28,7 +28,7 @@ troubleshooting are in the [project README](../README.md#quick-start-run-the-web
    ```
 
 2. Build the database, from the project folder: run `.\sql\copy_csvs_to_sqlserver.bat`,
-   then run `sql\concert_tickets_up_down.sql` in Azure Data Studio.
+   then run `sql\event_tickets_up_down.sql` in Azure Data Studio.
 
 3. Start the site, from this `website` folder:
 

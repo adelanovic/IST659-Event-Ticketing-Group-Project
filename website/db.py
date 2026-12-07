@@ -1,7 +1,7 @@
 """Database connection and the tables the website uses.
 
 The database itself is built by the team's UP/DOWN script
-(sql/concert_tickets_up_down.sql). These definitions mirror that script so the
+(sql/event_tickets_up_down.sql). These definitions mirror that script so the
 website can query it. On SQL Server the website never creates or changes tables;
 it only checks that the script has been run. For the automated tests (SQLite) it
 creates the same tables in a throwaway database.
@@ -126,9 +126,9 @@ def init_db(wait_seconds=60):
     if not url.database or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", url.database):
         raise SystemExit(f"DB_NAME must be letters, digits and underscores, got {url.database!r}")
     if _wait_for_server(url, wait_seconds) is None:
-        raise SystemExit(f"Database {url.database} doesn't exist. Run sql/concert_tickets_up_down.sql first.")
+        raise SystemExit(f"Database {url.database} doesn't exist. Run sql/event_tickets_up_down.sql first.")
     with engine.connect() as conn:
         missing = sorted(set(REQUIRED_TABLES) - set(inspect(conn).get_table_names()))
     if missing:
         raise SystemExit(f"Database {url.database} is missing tables {missing}. "
-                         "Run sql/concert_tickets_up_down.sql first.")
+                         "Run sql/event_tickets_up_down.sql first.")
