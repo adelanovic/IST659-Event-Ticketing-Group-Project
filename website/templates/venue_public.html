@@ -11,7 +11,7 @@
 <section class="browse wide">
   <p class="eyebrow">Venue</p>
   <h1>{{ venue.name }}</h1>
-  <p class="lede small">{{ venue.address ~ ", " if venue.address }}{{ venue.city }}, {{ venue.state }} {{ venue.postal_code }}</p>
+  <p class="lede small">{{ venue.street ~ ", " if venue.street }}{{ venue.city }}, {{ venue.state }} {{ venue.postal_code }}</p>
 
   <div class="section-head">
     <h2>Upcoming shows{% if upcoming %} <span class="count-badge">{{ upcoming|length }}</span>{% endif %}</h2>

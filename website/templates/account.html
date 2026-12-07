@@ -5,23 +5,7 @@
 <section class="profile">
   <header class="profile-card">
     <div class="profile-photo">
-      {{ m.avatar(c.first_name[:1]|upper, hue, avatar_v, "xl") }}
-      <form class="photo-form" method="post" action="{{ url_for('upload_avatar') }}" enctype="multipart/form-data">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label class="photo-pick" for="avatar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7.5 6H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-3.5L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
-          <span>{{ "Change photo" if avatar_v else "Add a photo" }}</span>
-        </label>
-        <input id="avatar" class="visually-hidden" type="file" name="avatar" accept="image/png,image/jpeg,image/webp">
-        <button class="button small js-hide" type="submit">Upload</button>
-      </form>
-      {% if avatar_v %}
-      <form method="post" action="{{ url_for('delete_avatar') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="link-button remove-photo" type="submit">Remove photo</button>
-      </form>
-      {% endif %}
-      {% if photo_error %}<p class="error" role="alert">{{ photo_error }}</p>{% endif %}
+      {{ m.avatar(c.first_name[:1]|upper, hue, "xl") }}
     </div>
 
     <div class="profile-id">
@@ -103,12 +87,4 @@
   </p>
 </section>
 
-<script>
-  // Upload as soon as a photo is picked; the Upload button stays for browsers without JS.
-  document.querySelectorAll(".photo-form").forEach(function (form) {
-    var input = form.querySelector("input[type=file]");
-    form.classList.add("js");
-    input.addEventListener("change", function () { if (input.files.length) form.submit(); });
-  });
-</script>
 {% endblock %}

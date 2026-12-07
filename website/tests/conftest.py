@@ -24,13 +24,13 @@ from app import app as flask_app  # noqa: E402
 
 PASSWORD = "Concert2026!"
 
-# Two Ticketmaster venues to claim, one with events.
+# Two venues to claim, one with events. Same tables as the team's UP/DOWN script.
 SAMPLE = {
     db.genres: [{"genre_id": 1, "name": "Rock"}],
     db.venues: [
-        {"venue_id": 1, "name": "The Fillmore", "address": "1805 Geary Blvd",
+        {"venue_id": 1, "name": "The Fillmore", "street": "1805 Geary Blvd",
          "city": "San Francisco", "state": "CA", "postal_code": "94115"},
-        {"venue_id": 2, "name": "Fillmore Auditorium", "address": None,
+        {"venue_id": 2, "name": "Fillmore Auditorium", "street": None,
          "city": "Denver", "state": "CO", "postal_code": "80218"},
     ],
     db.artists: [

@@ -59,28 +59,39 @@ docker-compose up -d
 Keep the folder named `learn-databases`: the website joins the Docker network
 `learn-databases_learndb_net`, which is named after that folder.
 
-**2. Get this project and add your settings** (first time only).
+**2. Build the database with the team's UP/DOWN script.** From this project's
+folder (the one with `data` and `sql`), copy the CSVs into SQL Server:
 
 ```powershell
-git clone <this repository's URL>
-cd <repository folder>\website
+.\sql\copy_csvs_to_sqlserver.bat
+```
+
+Then open `sql\concert_tickets_up_down.sql` in Azure Data Studio and click **Run**
+(connection: `localhost,1433`, SQL Login, user `sa`, the `MSSQL_SA_PASSWORD` from
+`learn-databases\docker-compose.yaml`, Trust server certificate = True). It builds
+the `event_tickets` database; the last result shows genres 34, venues 946, artists
+1,997, events 2,566 and event_artists 3,639.
+
+**3. Add the website's settings** (first time only).
+
+```powershell
+cd website
 copy .env.example .env
 notepad .env
 ```
 
-In `.env`, set `DB_PASSWORD` to the `MSSQL_SA_PASSWORD` value from
-`learn-databases\docker-compose.yaml`. Leave everything else as it is.
+In `.env`, set `DB_PASSWORD` to the same SA password. Leave everything else as it is.
 
-**3. Start the site** (from the `website` folder).
+**4. Start the site** (from the `website` folder).
 
 ```powershell
 .\up.bat
 ```
 
-The first start builds the image (1 to 2 minutes), then creates the
-`concert_tickets` database and loads the data (about 10 seconds).
+The first start builds the image (1 to 2 minutes). The site checks that the
+UP/DOWN script has built `event_tickets`; it never creates tables itself.
 
-**4. Open http://127.0.0.1:5000** and log in with a demo account, or create your own.
+**5. Open http://127.0.0.1:5000** and log in with a demo account, or create your own.
 
 | Login | Password | What it is |
 |---|---|---|
@@ -91,8 +102,8 @@ The first start builds the image (1 to 2 minutes), then creates the
 
 | Command | What it does |
 |---|---|
-| `.\down.bat` | Stops the site and **deletes its database** (accounts, listed events). The next `.\up.bat` starts fresh. |
-| `docker compose down` | Stops the site but keeps the data |
+| `.\down.bat` | Stops the site. The database is kept. |
+| Re-run the UP/DOWN script | Resets the database to just the Ticketmaster data. Stop the site first; the next `.\up.bat` re-adds the demo logins. |
 | `docker compose logs -f web` | Shows what the site is doing (Ctrl+C to stop watching) |
 
 **On a Mac or Linux:** the `.bat` files are Windows-only. Use
@@ -108,6 +119,7 @@ open http://127.0.0.1:5050.
 | `network learn-databases_learndb_net ... not found` | SQL Server isn't running, or the folder isn't named `learn-databases`. Do step 1. |
 | `failed to connect to the docker API` | Docker Desktop isn't running. Start it and wait for it to finish starting. |
 | The page doesn't load for the first minute | It's still starting. Check `docker compose logs -f web`; it's ready at `Listening at: http://0.0.0.0:8000`. |
+| `Database event_tickets doesn't exist` or `is missing tables` in the logs | Run the UP/DOWN script (step 2), then `.\up.bat` again. |
 | `Login failed for user 'sa'` in the logs | `DB_PASSWORD` in `website\.env` doesn't match learn-databases. Fix it, then run `.\up.bat` again. |
 | `port is already allocated` | Something else is using port 5000. See the Mac note above to use another port. |
 

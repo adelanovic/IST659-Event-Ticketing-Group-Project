@@ -40,7 +40,7 @@
       <a class="venue-row" href="{{ url_for('venue_detail', venue_id=v.venue_id) }}">
         <span class="venue-main">
           <strong>{{ v.name }}</strong>
-          <span>{{ v.address ~ ", " if v.address }}{{ v.city }}, {{ v.state }}</span>
+          <span>{{ v.street ~ ", " if v.street }}{{ v.city }}, {{ v.state }}</span>
         </span>
         <span class="venue-shows">
           {% if v.upcoming %}

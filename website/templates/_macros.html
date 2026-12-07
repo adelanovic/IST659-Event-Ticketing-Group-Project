@@ -17,10 +17,9 @@
 </span>
 {%- endmacro %}
 
-{# Round profile picture: the customer's photo, or their initial on a colour of their own. #}
-{% macro avatar(initial, hue, version=None, size="") -%}
-{% if version %}<img class="avatar {{ size }}" src="{{ url_for('avatar_image', v=version) }}" alt="">
-{%- else %}<span class="avatar {{ size }} hue-{{ hue }}" aria-hidden="true">{{ initial }}</span>{% endif %}
+{# Round badge with the customer's initial, on a colour of their own. #}
+{% macro avatar(initial, hue, size="") -%}
+<span class="avatar {{ size }} hue-{{ hue }}" aria-hidden="true">{{ initial }}</span>
 {%- endmacro %}
 
 {% macro status_badge(status) -%}

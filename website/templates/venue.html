@@ -6,7 +6,7 @@
   <p class="eyebrow">Venue #{{ venue.venue_id }} · {{ venue.city }}, {{ venue.state }}</p>
   <h1>{{ venue.name }}</h1>
   <p class="public-link"><a href="{{ url_for('venue_detail', venue_id=venue.venue_id) }}">See your public venue page</a></p>
-  <p class="lede small">{{ venue.address ~ ", " if venue.address }}{{ venue.city }}, {{ venue.state }} {{ venue.postal_code }}</p>
+  <p class="lede small">{{ venue.street ~ ", " if venue.street }}{{ venue.city }}, {{ venue.state }} {{ venue.postal_code }}</p>
 
   <dl class="details">
     <div><dt>Events listed</dt><dd class="big">{{ venue_events|length }}</dd></div>

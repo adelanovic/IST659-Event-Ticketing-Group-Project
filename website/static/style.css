@@ -378,18 +378,6 @@ details.past summary { cursor: pointer; font-weight: 600; margin-bottom: 14px; }
 .profile-card h1 { margin: 0 0 10px; font-size: clamp(36px, 5vw, 56px); overflow-wrap: anywhere; }
 .profile-card .avatar.xl { box-shadow: 0 0 0 4px var(--stage), 0 0 0 6px var(--accent); }
 .profile-photo { display: grid; justify-items: center; gap: 10px; }
-.photo-form { display: flex; align-items: center; gap: 8px; }
-.photo-form.js .js-hide { display: none; }
-.photo-pick {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
-  border: 1px solid rgb(244 241 236 / .35); color: var(--stage-ink); font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.photo-pick:hover { background: rgb(244 241 236 / .1); border-color: var(--stage-ink); }
-.photo-pick svg { width: 16px; height: 16px; fill: currentColor; }
-.photo-form:focus-within .photo-pick { outline: 2px solid var(--focus); outline-offset: 2px; }
-.remove-photo { color: var(--stage-muted); font-size: 13px; text-decoration: underline; padding: 0; }
-.remove-photo:hover { color: var(--stage-ink); background: none; }
-.profile-card .error { color: #ffb4ab; text-align: center; max-width: 22ch; }
 .profile-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--stage-muted); }
 .pill-active, .pill-off {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 10px; border-radius: 999px;

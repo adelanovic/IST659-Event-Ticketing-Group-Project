@@ -31,7 +31,7 @@ TABLES = {
         "table": "dbo.venues",
         "identity": True,
         "columns": {"venue_id": "venue_id", "name": "name",
-                    "address": "address", "city": "city", "state": "state",
+                    "address": "street", "city": "city", "state": "state",
                     "postal_code": "postal_code"},
     },
     "artists": {

@@ -26,7 +26,7 @@
             <input type="radio" name="choice" value="{{ v.venue_id }}" {{ 'checked' if form.choice == v.venue_id|string }}>
             <span class="choice-body">
               <strong>{{ v.name }}</strong>
-              <span>{{ v.address ~ ", " if v.address }}{{ v.city }}, {{ v.state }}</span>
+              <span>{{ v.street ~ ", " if v.street }}{{ v.city }}, {{ v.state }}</span>
             </span>
             <span class="count">{{ v.event_count }} event{{ "s" if v.event_count != 1 }}</span>
           </label>

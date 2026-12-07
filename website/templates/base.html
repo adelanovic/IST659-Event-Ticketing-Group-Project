@@ -34,7 +34,7 @@
             <a href="{{ url_for('venue_home') }}" {% if ep in ('venue_home', 'list_event') %}aria-current="page"{% endif %}>My venue</a>
           {% else %}
             <a class="account-link" href="{{ url_for('account') }}" {% if ep == 'account' %}aria-current="page"{% endif %}>
-              {{ m.avatar(current_initial, current_hue, current_avatar, "sm") }}<span>{{ current_name }}</span>
+              {{ m.avatar(current_initial, current_hue, "sm") }}<span>{{ current_name }}</span>
             </a>
           {% endif %}
           <form method="post" action="{{ url_for('logout') }}">

@@ -355,18 +355,6 @@ def test_friendly_404_and_current_page_in_menu(shows):
 
 # --- Customer profile ---------------------------------------------------------
 
-PNG_1PX = bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-    "1f15c4890000000d49444154789c6300010000000500010d0a2db40000000049454e44ae426082")
-
-
-def upload(client, data, filename="me.png"):
-    from io import BytesIO
-    return client.post("/account/avatar", data={"csrf_token": csrf(client, "/account"),
-                                                "avatar": (BytesIO(data), filename)},
-                       content_type="multipart/form-data")
-
-
 def test_profile_is_personal_not_a_database_dump(client):
     register_customer(client)
     html = page(client, "/account")
@@ -391,54 +379,6 @@ def test_editing_profile_details(client):
     assert r.status_code == 400
     body = r.get_data(as_text=True)
     assert "Enter your first name" in body and "Use digits only" in body and "<details class=\"edit-details\" open" in body
-
-
-def test_photo_upload_show_and_remove(client):
-    register_customer(client)
-    assert client.get("/account/avatar").status_code == 404
-    assert upload(client, PNG_1PX).status_code == 302
-    html = page(client, "/account")
-    assert '<img class="avatar xl" src="/account/avatar?v=' in html and "Remove photo" in html
-    r = client.get("/account/avatar")
-    assert r.data == PNG_1PX and r.mimetype == "image/png"
-    assert r.headers["X-Content-Type-Options"] == "nosniff"
-
-    upload(client, PNG_1PX)                                                  # replacing works too
-    with db.engine.connect() as conn:
-        assert conn.execute(select(db.customer_avatars)).all().__len__() == 1
-
-    client.post("/account/avatar/delete", data={"csrf_token": csrf(client, "/account")})
-    assert client.get("/account/avatar").status_code == 404
-    assert "Add a photo" in page(client, "/account")
-
-
-@pytest.mark.parametrize("data, filename, message", [
-    (b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>", "x.svg", "PNG, JPEG or WebP"),
-    (b"GIF89a....", "fake.png", "PNG, JPEG or WebP"),                       # name says png, bytes don't
-    (b"", "empty.png", "Choose a photo"),
-])
-def test_photo_upload_rejects_non_images(client, data, filename, message):
-    register_customer(client)
-    r = upload(client, data, filename)
-    assert r.status_code == 400 and message in r.get_data(as_text=True)
-
-
-def test_photo_upload_size_limits(client):
-    register_customer(client)
-    r = upload(client, PNG_1PX + b"\0" * (2 * 1024 * 1024))                  # just over 2 MB
-    assert r.status_code == 400 and "over 2 MB" in r.get_data(as_text=True)
-    r = upload(client, PNG_1PX + b"\0" * (4 * 1024 * 1024))                  # over the request cap
-    assert r.status_code == 302
-    assert "too big" in page(client, "/account")
-
-
-def test_photos_are_private_to_their_owner(client):
-    register_customer(client)
-    upload(client, PNG_1PX)
-    log_out(client)
-    assert client.get("/account/avatar").headers["Location"].startswith("/login")
-    register_customer(client, email="other@example.com")
-    assert client.get("/account/avatar").status_code == 404                  # their own, which is none
 
 
 # --- My shows ------------------------------------------------------------------
@@ -471,7 +411,7 @@ def test_my_shows_lists_tickets_by_tab(shows, monkeypatch):
         {**base, "order_id": 400, "event_id": 1, "event_name": "Big Rock Night",
          "event_date": date(2026, 12, 5), "quantity": 1, "total_paid": 45},
     ]
-    monkeypatch.setattr(app_module, "tickets_for_customer", lambda conn, customer_id: tickets)
+    monkeypatch.setattr(app_module, "tickets_for_customer", lambda conn, account_id: tickets)
     register_customer(shows)
 
     html = page(shows, "/my-shows")
@@ -483,13 +423,13 @@ def test_my_shows_lists_tickets_by_tab(shows, monkeypatch):
     assert "Order #400" in past and "is-past" in past and "Order #501" not in past
 
 
-# --- Fresh start and reset -------------------------------------------------------
+# --- Demo logins ----------------------------------------------------------------
 
 def test_demo_accounts_log_in_and_are_not_duplicated(client):
-    import load_ticketmaster_data as loader
+    import prestart
     for _ in range(2):                                   # second run must skip both
         with db.engine.begin() as conn:
-            loader.create_demo_accounts(conn)
+            prestart.create_demo_accounts(conn)
     with db.engine.connect() as conn:
         emails = conn.execute(select(db.accounts.c.email)).scalars().all()
     assert sorted(emails) == ["demo.customer@example.com", "demo.venue@example.com"]
@@ -499,35 +439,3 @@ def test_demo_accounts_log_in_and_are_not_duplicated(client):
     assert "The Fillmore" in page(client, "/venue")
     log_out(client)
     assert log_in(client, "demo.customer@example.com", "DemoCustomer2026!").headers["Location"] == "/my-shows"
-
-
-def test_reset_removes_everything(client):
-    register_customer(client)
-    db.drop_database()
-    from sqlalchemy import inspect
-    with db.engine.connect() as conn:
-        assert inspect(conn).get_table_names() == []
-
-
-# --- Migration from the first version ------------------------------------------
-
-def test_old_customers_table_is_migrated_without_losing_logins(fresh_db):
-    with fresh_db.begin() as conn:
-        db.metadata.drop_all(conn)
-    path = str(fresh_db.url.database)
-    old_hash = PasswordHasher().hash("OldPass123!")
-    with sqlite3.connect(path) as c:
-        c.execute("CREATE TABLE customers (customer_id INTEGER PRIMARY KEY, email TEXT UNIQUE "
-                  "NOT NULL, password_hash TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT "
-                  "NOT NULL, phone TEXT, created_at DATETIME NOT NULL, last_login_at DATETIME, "
-                  "is_active BOOLEAN NOT NULL)")
-        c.execute("INSERT INTO customers VALUES (1, 'old@example.com', ?, 'Old', 'User', NULL, "
-                  "'2026-11-09 10:00:00.000000', NULL, 1)", (old_hash,))
-
-    db.init_db()
-
-    with fresh_db.connect() as conn:
-        acct = conn.execute(select(db.accounts)).one()
-        cust = conn.execute(select(db.customers)).one()
-    assert (acct.email, acct.password_hash, acct.account_type) == ("old@example.com", old_hash, "customer")
-    assert (cust.first_name, cust.account_id) == ("Old", acct.account_id)

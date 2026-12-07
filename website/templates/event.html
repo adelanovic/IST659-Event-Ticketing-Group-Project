@@ -34,7 +34,7 @@
       <h2>Venue</h2>
       <a class="venue-card" href="{{ url_for('venue_detail', venue_id=show.venue_id) }}">
         <strong>{{ show.venue_name }}</strong>
-        <span>{{ show.address ~ ", " if show.address }}{{ show.city }}, {{ show.state }} {{ show.postal_code }}</span>
+        <span>{{ show.street ~ ", " if show.street }}{{ show.city }}, {{ show.state }} {{ show.postal_code }}</span>
         <span class="see-all">All shows at this venue →</span>
       </a>
     </section>

@@ -47,7 +47,7 @@ def _database_url():
             password=os.environ.get("DB_PASSWORD", ""),
             host=os.environ["DB_HOST"],
             port=int(os.environ.get("DB_PORT", 1433)),
-            database=os.environ.get("DB_NAME", "concert_tickets"),
+            database=os.environ.get("DB_NAME", "event_tickets"),
         )
     return f"sqlite:///{(HERE / 'concert_tickets.db').as_posix()}"
 
