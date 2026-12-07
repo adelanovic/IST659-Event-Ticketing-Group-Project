@@ -3,7 +3,7 @@ Turn the CSVs in data/csv/ into SQL Server INSERT statements.
 
     python generate_inserts.py
 
-Writes sql/insert_ticketmaster_data.sql, ready to paste into the UP section of
+Writes sql_ignore/insert_ticketmaster_data.sql, ready to paste into the UP section of
 the project's SQL file (after the CREATE TABLEs). Re-run it whenever the CSVs or
 the schema change.
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 CSV_DIR = ROOT / "data" / "csv"
-OUT = ROOT / "sql" / "insert_ticketmaster_data.sql"
+OUT = ROOT / "sql_ignore" / "insert_ticketmaster_data.sql"
 BATCH = 1000            # SQL Server's limit for rows in one INSERT ... VALUES
 
 # Load order matters: parents before children, so foreign keys always resolve.
