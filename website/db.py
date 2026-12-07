@@ -11,8 +11,8 @@ import re
 import time
 
 from sqlalchemy import (Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index,
-                        Integer, MetaData, String, Table, Time, Unicode, create_engine, inspect,
-                        text)
+                        Integer, MetaData, Numeric, String, Table, Time, Unicode,
+                        UniqueConstraint, create_engine, inspect, text)
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
@@ -94,6 +94,32 @@ event_artists = Table(
     Column("event_id", Integer, ForeignKey("events.event_id"), primary_key=True),
     Column("artist_id", Integer, ForeignKey("artists.artist_id"), primary_key=True),
     Column("billing_order", Integer, nullable=False),
+)
+
+price_tiers = Table(
+    "price_tiers", metadata,
+    Column("price_tier_id", Integer, primary_key=True, autoincrement=True),
+    Column("event_id", Integer, ForeignKey("events.event_id"), nullable=False),
+    Column("tier_name", Unicode(50), nullable=False),
+    Column("price", Numeric(10, 2), nullable=False),
+    Column("quantity_total", Integer, nullable=False),
+    UniqueConstraint("event_id", "tier_name", name="u_price_tiers_event_id_tier_name"),
+)
+
+# customer_id is the customer's account_id.
+orders = Table(
+    "orders", metadata,
+    Column("order_id", Integer, primary_key=True, autoincrement=True),
+    Column("customer_id", Integer, ForeignKey("customers.account_id"), nullable=False),
+    Column("order_date", DateTime, nullable=False),
+)
+
+order_items = Table(
+    "order_items", metadata,
+    Column("order_id", Integer, ForeignKey("orders.order_id"), primary_key=True),
+    Column("price_tier_id", Integer, ForeignKey("price_tiers.price_tier_id"), primary_key=True),
+    Column("quantity", Integer, nullable=False),
+    Column("price_paid", Numeric(10, 2), nullable=False),     # per ticket, at the time of sale
 )
 
 REQUIRED_TABLES = [t.name for t in metadata.sorted_tables]

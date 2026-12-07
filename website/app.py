@@ -23,7 +23,7 @@ from sqlalchemy.exc import IntegrityError
 
 import config
 from db import (accounts, artists, customers, engine, event_artists, events, genres, init_db,
-                venues)
+                order_items, orders, price_tiers, venues)
 
 app = Flask(__name__)
 app.config.update(
@@ -306,15 +306,23 @@ def logout():
 
 
 def tickets_for_customer(conn, account_id):
-    """Ticket orders shown on My shows, soonest first.
-
-    Returns [] until the team's orders/tickets/price-tier tables exist. Then this
-    is the one place to fill in (a view such as vw_customer_tickets fits well).
-    Each item is a dict with:
-        order_id, event_id, event_name, event_date, event_time, status,
-        venue_id, venue_name, city, state, tier_name, quantity, total_paid, ordered_at
-    """
-    return []
+    """The customer's tickets for My shows: one entry per tier in each order, soonest show first."""
+    rows = conn.execute(
+        select(orders.c.order_id, orders.c.order_date.label("ordered_at"),
+               events.c.event_id, events.c.name.label("event_name"), events.c.event_date,
+               events.c.event_time, events.c.status,
+               venues.c.venue_id, venues.c.name.label("venue_name"), venues.c.city, venues.c.state,
+               price_tiers.c.tier_name, order_items.c.quantity,
+               (order_items.c.quantity * order_items.c.price_paid).label("total_paid"))
+        .select_from(orders
+                     .join(order_items, order_items.c.order_id == orders.c.order_id)
+                     .join(price_tiers, price_tiers.c.price_tier_id == order_items.c.price_tier_id)
+                     .join(events, events.c.event_id == price_tiers.c.event_id)
+                     .join(venues, venues.c.venue_id == events.c.venue_id))
+        .where(orders.c.customer_id == account_id)
+        .order_by(events.c.event_date, events.c.event_time, orders.c.order_id,
+                  price_tiers.c.price)).all()
+    return [dict(r._mapping) for r in rows]
 
 
 @app.route("/my-shows")
@@ -411,10 +419,34 @@ def venue_home():
             session.clear()
             return redirect(url_for("login"))
         venue_events = events_at_venue(conn, venue.venue_id)
-    return render_template("venue.html", acct=acct, venue=venue, venue_events=venue_events)
+        sales = venue_sales(conn, venue.venue_id)
+    return render_template("venue.html", acct=acct, venue=venue, venue_events=venue_events,
+                           sales=sales, sales_total={
+                               "tickets": sum(r["tickets"] for r in sales),
+                               "revenue": sum(r["revenue"] for r in sales),
+                               "orders": sum(r["orders"] for r in sales)})
+
+
+def venue_sales(conn, venue_id):
+    """Tickets sold and revenue for each of this venue's events that has sales, best sellers first."""
+    tickets = func.sum(order_items.c.quantity)
+    rows = conn.execute(
+        select(events.c.event_id, events.c.name, events.c.event_date,
+               tickets.label("tickets"),
+               func.sum(order_items.c.quantity * order_items.c.price_paid).label("revenue"),
+               func.count(distinct(order_items.c.order_id)).label("orders"))
+        .select_from(events
+                     .join(price_tiers, price_tiers.c.event_id == events.c.event_id)
+                     .join(order_items, order_items.c.price_tier_id == price_tiers.c.price_tier_id))
+        .where(events.c.venue_id == venue_id)
+        .group_by(events.c.event_id, events.c.name, events.c.event_date)
+        .order_by(tickets.desc(), events.c.event_date)).all()
+    return [dict(r._mapping) for r in rows]
 
 
 MAX_PERFORMERS = 10
+# Same three tiers the UP/DOWN script gives every event: (name, price, tickets).
+DEFAULT_TIERS = [("General Admission", 50, 200), ("Reserved", 100, 100), ("VIP", 150, 25)]
 MAX_DAYS_AHEAD = 2 * 365
 
 
@@ -497,6 +529,9 @@ def list_event():
                     conn.execute(insert(event_artists).values(
                         event_id=event_id, billing_order=order,
                         artist_id=find_or_add_artist(conn, performer, genre_id)))
+                conn.execute(insert(price_tiers), [
+                    {"event_id": event_id, "tier_name": t, "price": p, "quantity_total": q}
+                    for t, p, q in DEFAULT_TIERS])
 
     if errors:
         return render_template("list_event.html", form=form, errors=errors, **ctx), 400
@@ -760,7 +795,80 @@ def event_detail(event_id):
                                    events.c.event_date >= today())
                             .order_by(events.c.event_date, events.c.event_time).limit(4)).all()
         more = with_lineups(conn, more)
-    return render_template("event.html", show=show, more=more, is_past=show["event_date"] < today())
+        tiers = tiers_for_event(conn, event_id)
+    on_sale = show["status"] == "onsale" and show["event_date"] >= today()
+    return render_template("event.html", show=show, more=more, tiers=tiers, on_sale=on_sale,
+                           is_past=show["event_date"] < today(), max_per_tier=MAX_PER_TIER)
+
+
+MAX_PER_TIER = 10
+
+
+def tiers_for_event(conn, event_id, lock=False):
+    """The event's price tiers, cheapest first, each with tickets sold and left.
+
+    With lock=True (inside a purchase), SQL Server holds the tier rows until the
+    transaction ends, so two buyers can't both take the last tickets.
+    """
+    query = select(price_tiers).where(price_tiers.c.event_id == event_id).order_by(price_tiers.c.price)
+    if lock:
+        query = query.with_hint(price_tiers, "WITH (UPDLOCK, HOLDLOCK)", "mssql")
+    tiers = [dict(r._mapping) for r in conn.execute(query)]
+    sold = dict(conn.execute(
+        select(order_items.c.price_tier_id, func.sum(order_items.c.quantity))
+        .where(order_items.c.price_tier_id.in_([t["price_tier_id"] for t in tiers] or [-1]))
+        .group_by(order_items.c.price_tier_id)).all())
+    for t in tiers:
+        t["sold"] = sold.get(t["price_tier_id"], 0)
+        t["left"] = t["quantity_total"] - t["sold"]
+    return tiers
+
+
+@app.route("/events/<int:event_id>/buy", methods=["POST"])
+@login_required("customer")
+def buy_tickets(event_id):
+    if event_id > MAX_INT:
+        abort(404)
+    back = url_for("event_detail", event_id=event_id)
+    wanted = {}
+    for key, value in request.form.items():
+        if key.startswith("qty_") and key[4:].isdigit() and value.strip():
+            if not value.strip().isdigit() or int(value) > MAX_PER_TIER:
+                flash(f"Choose up to {MAX_PER_TIER} tickets per tier.")
+                return redirect(back)
+            if int(value) > 0:
+                wanted[int(key[4:])] = int(value)
+    if not wanted:
+        flash("Choose how many tickets you want.")
+        return redirect(back)
+
+    with engine.begin() as conn:
+        event = conn.execute(select(events.c.status, events.c.event_date)
+                             .where(events.c.event_id == event_id)).first()
+        if event is None:
+            abort(404)
+        if event.status != "onsale" or event.event_date < today():
+            flash("Tickets for this show aren't on sale.")
+            return redirect(back)
+        tiers = {t["price_tier_id"]: t for t in tiers_for_event(conn, event_id, lock=True)}
+        if any(tier_id not in tiers for tier_id in wanted):
+            abort(400, "That ticket type isn't for this show.")
+        for tier_id, qty in wanted.items():
+            tier = tiers[tier_id]
+            if qty > tier["left"]:
+                flash(f"Only {tier['left']} {tier['tier_name']} ticket{'s' if tier['left'] != 1 else ''} left. "
+                      "Choose fewer and try again." if tier["left"] else f"{tier['tier_name']} is sold out.")
+                return redirect(back)
+        order_id = conn.execute(insert(orders).values(
+            customer_id=session["account_id"], order_date=datetime.now())).inserted_primary_key[0]
+        conn.execute(insert(order_items), [
+            {"order_id": order_id, "price_tier_id": tier_id, "quantity": qty,
+             "price_paid": tiers[tier_id]["price"]}
+            for tier_id, qty in wanted.items()])
+    count = sum(wanted.values())
+    total = sum(tiers[t]["price"] * q for t, q in wanted.items())
+    flash(f"You're going! Order #{order_id}: {count} ticket{'s' if count != 1 else ''}, ${total:,.2f}.")
+    return redirect(url_for("my_shows"))
 
 
 @app.route("/artists/<int:artist_id>")

@@ -50,9 +50,38 @@
       <p class="tp-state is-bad">This show was cancelled.</p>
     {% elif show.status == "offsale" %}
       <p class="tp-state">Tickets aren't on sale right now.</p>
+    {% elif not tiers %}
+      <p class="tp-state">Ticket prices aren't set for this show yet.</p>
     {% else %}
-      <button class="button wide" type="button" disabled>Tickets coming soon</button>
-      <p class="tp-note">Ticket sales open once price tiers are set up for this show.</p>
+      {% set can_buy = current_type == 'customer' %}
+      {% if can_buy %}<form class="buy-form" method="post" action="{{ url_for('buy_tickets', event_id=show.event_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <ul class="tiers">
+        {% for t in tiers %}
+        <li class="tier {{ 'is-soldout' if t.left <= 0 }}">
+          <span class="tier-info">
+            <span class="tier-name">{{ t.tier_name }}</span>
+            <span class="tier-left">{% if t.left <= 0 %}Sold out{% elif t.left <= 10 %}Only {{ t.left }} left{% else %}{{ t.left }} left{% endif %}</span>
+          </span>
+          <span class="tier-price">{{ "${:,.2f}".format(t.price) }}</span>
+          {% if can_buy %}
+          <select name="qty_{{ t.price_tier_id }}" data-price="{{ t.price }}" aria-label="{{ t.tier_name }} tickets" {{ 'disabled' if t.left <= 0 }}>
+            {% for n in range(0, [max_per_tier, t.left]|min + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+          </select>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if can_buy %}
+        <p class="tp-total">Total <strong data-total>$0.00</strong></p>
+        <button class="button wide" type="submit" data-buy disabled>Buy tickets</button>
+      </form>
+      {% elif current_type == 'venue' %}
+        <p class="tp-note">Log in with a customer account to buy tickets.</p>
+      {% else %}
+        <a class="button wide" href="{{ url_for('login', next=request.path) }}">Log in to buy tickets</a>
+        <p class="tp-note">No account? <a href="{{ url_for('register') }}">Sign up</a> in a minute.</p>
+      {% endif %}
     {% endif %}
   </aside>
 </div>
@@ -66,4 +95,28 @@
   {{ m.show_grid(more, show_venue=False) }}
 </section>
 {% endif %}
+
+<script>
+{
+  // Running total, and the Buy button only turns on once a ticket is chosen.
+  const form = document.querySelector(".buy-form");
+  if (form) {
+    const total = form.querySelector("[data-total]");
+    const buy = form.querySelector("[data-buy]");
+    const update = () => {
+      let sum = 0, count = 0;
+      for (const s of form.querySelectorAll("select[data-price]")) {
+        const n = Number(s.value) || 0;
+        sum += n * Number(s.dataset.price);
+        count += n;
+      }
+      total.textContent = "$" + sum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      buy.disabled = count === 0;
+      buy.textContent = count ? `Buy ${count} ticket${count === 1 ? "" : "s"}` : "Buy tickets";
+    };
+    form.addEventListener("change", update);
+    update();
+  }
+}
+</script>
 {% endblock %}

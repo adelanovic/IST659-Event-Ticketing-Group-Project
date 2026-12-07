@@ -545,3 +545,20 @@ a.ev-name:hover { color: var(--accent); text-decoration: underline; }
   *, *::before, *::after { transition: none !important; }
   .show-card:hover, .genre-tiles a:hover, .venue-row:hover { transform: none; }
 }
+
+/* ---- Price tiers and buying ------------------------------------------------ */
+.tiers { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.tier {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper);
+}
+.tier-info { display: grid; min-width: 0; }
+.tier-name { font-weight: 600; }
+.tier-left { font-size: 13px; color: var(--muted); }
+.tier-price { font: 22px/1 var(--display); white-space: nowrap; }
+.tier select { width: 64px; padding: 8px 6px; min-height: 40px; }
+.tier.is-soldout { opacity: .55; }
+.tier.is-soldout .tier-left { color: var(--error); font-weight: 600; }
+.tp-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font-weight: 600; }
+.tp-total strong { font: 26px/1 var(--display); }
+th.num, td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

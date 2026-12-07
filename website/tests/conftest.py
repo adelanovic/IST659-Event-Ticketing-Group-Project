@@ -47,6 +47,15 @@ SAMPLE = {
         {"event_id": 1, "artist_id": 1, "billing_order": 1},
         {"event_id": 1, "artist_id": 2, "billing_order": 2},
     ],
+    # The three tiers the UP/DOWN script gives every event.
+    db.price_tiers: [
+        {"price_tier_id": tier_id, "event_id": event_id, "tier_name": name, "price": price,
+         "quantity_total": qty}
+        for event_id in (1, 2)
+        for tier_id, (name, price, qty) in enumerate(
+            [("General Admission", 50, 200), ("Reserved", 100, 100), ("VIP", 150, 25)],
+            start=event_id * 10)
+    ],
 }
 
 

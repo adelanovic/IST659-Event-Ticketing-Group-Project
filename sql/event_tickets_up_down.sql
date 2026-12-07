@@ -260,9 +260,21 @@ SELECT event_id, artist_id, billing_order FROM #event_artists;
 DROP TABLE #genres, #venues, #artists, #events, #event_artists;
 GO
 
+-- Three price tiers for every event
+INSERT INTO price_tiers (event_id, tier_name, price, quantity_total)
+SELECT e.event_id, t.tier_name, t.price, t.quantity_total
+FROM events e
+CROSS JOIN (VALUES
+    ('General Admission', 50.00, 200),
+    ('Reserved', 100.00, 100),
+    ('VIP', 150.00, 25)
+) AS t (tier_name, price, quantity_total);
+GO
+
 SELECT 'genres' AS [table], COUNT(*) AS [rows] FROM genres
 UNION ALL SELECT 'venues', COUNT(*) FROM venues
 UNION ALL SELECT 'artists', COUNT(*) FROM artists
 UNION ALL SELECT 'events', COUNT(*) FROM events
-UNION ALL SELECT 'event_artists', COUNT(*) FROM event_artists;
+UNION ALL SELECT 'event_artists', COUNT(*) FROM event_artists
+UNION ALL SELECT 'price_tiers', COUNT(*) FROM price_tiers;
 GO

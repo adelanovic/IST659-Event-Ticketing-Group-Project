@@ -7,7 +7,7 @@ import sqlite3
 
 import pytest
 from argon2 import PasswordHasher
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 import db
 from conftest import PASSWORD, csrf, log_in, log_out, register_customer, register_venue
@@ -287,6 +287,9 @@ def add_show(event_id, name, venue_id, day, artist_ids=(), status="onsale", when
         for order, artist_id in enumerate(artist_ids, start=1):
             conn.execute(insert(db.event_artists).values(event_id=event_id, artist_id=artist_id,
                                                          billing_order=order))
+        conn.execute(insert(db.price_tiers), [
+            {"event_id": event_id, "tier_name": n, "price": p, "quantity_total": q}
+            for n, p, q in [("General Admission", 50, 200), ("Reserved", 100, 100), ("VIP", 150, 25)]])
 
 
 @pytest.fixture
@@ -330,7 +333,7 @@ def test_show_search_filters_and_past_shows_hidden(shows):
 
 def test_show_page_links_lineup_and_venue(shows):
     html = page(shows, "/events/10")
-    assert "Winter Rock Fest" in html and "Tickets coming soon" in html
+    assert "Winter Rock Fest" in html and "Log in to buy tickets" in html
     assert 'href="/artists/1"' in html and 'href="/artists/2"' in html
     assert 'href="/venues/1"' in html and "More at The Fillmore" in html and "Matinee" in html
     assert "This show was cancelled." in page(shows, "/events/12")
@@ -439,3 +442,129 @@ def test_demo_accounts_log_in_and_are_not_duplicated(client):
     assert "The Fillmore" in page(client, "/venue")
     log_out(client)
     assert log_in(client, "demo.customer@example.com", "DemoCustomer2026!").headers["Location"] == "/my-shows"
+
+
+# --- Price tiers and buying tickets -------------------------------------------------
+
+def tier_ids(event_id):
+    with db.engine.connect() as conn:
+        return {r.tier_name: r.price_tier_id for r in conn.execute(
+            select(db.price_tiers).where(db.price_tiers.c.event_id == event_id))}
+
+
+def buy(client, event_id, **qty_by_tier):
+    ids = tier_ids(event_id)
+    data = {"csrf_token": csrf(client)}
+    data.update({f"qty_{ids[name]}": str(n) for name, n in qty_by_tier.items()})
+    return client.post(f"/events/{event_id}/buy", data=data)
+
+
+GA, RES, VIP = "General Admission", "Reserved", "VIP"
+
+
+def test_show_page_lists_tiers_and_who_can_buy(shows):
+    html = page(shows, "/events/10")
+    assert "$50.00" in html and "$100.00" in html and "$150.00" in html
+    assert "200 left" in html and "25 left" in html
+    assert "Log in to buy tickets" in html and 'class="buy-form"' not in html  # logged out
+    register_venue(shows, choice="2")
+    assert "Log in with a customer account" in page(shows, "/events/10")       # venue
+    log_out(shows)
+    register_customer(shows)
+    html = page(shows, "/events/10")
+    assert 'class="buy-form"' in html and 'name="qty_' in html                 # customer
+
+
+def test_buying_tickets_creates_an_order(shows):
+    register_customer(shows)
+    r = buy(shows, 10, **{GA: 2, VIP: 1})
+    assert r.status_code == 302 and r.headers["Location"] == "/my-shows"
+    assert "Order #1: 3 tickets, $250.00" in page(shows, "/my-shows")
+    with db.engine.connect() as conn:
+        order = conn.execute(select(db.orders)).one()
+        items = conn.execute(select(db.order_items).order_by(db.order_items.c.price_paid)).all()
+        customer = conn.execute(select(db.customers)).one()
+    assert order.customer_id == customer.account_id
+    assert [(i.quantity, float(i.price_paid)) for i in items] == [(2, 50.0), (1, 150.0)]
+    html = page(shows, "/events/10")
+    assert "198 left" in html and "24 left" in html                           # stock went down
+
+
+def test_my_shows_and_account_show_real_orders(shows):
+    register_customer(shows)
+    buy(shows, 10, **{RES: 2})
+    html = page(shows, "/my-shows")
+    assert "Winter Rock Fest" in html and "Reserved" in html and "$200.00" in html
+    assert "Upcoming <span>1</span>" in html
+    account = page(shows, "/account")
+    assert "Tickets bought</dt>\n      <dd>2</dd>" in account
+
+
+def test_cannot_oversell_a_tier(shows):
+    with db.engine.begin() as conn:                     # only 3 VIP tickets for this test
+        conn.execute(db.price_tiers.update().where(db.price_tiers.c.event_id == 10,
+                                                    db.price_tiers.c.tier_name == VIP)
+                     .values(quantity_total=3))
+    register_customer(shows)
+    assert buy(shows, 10, **{VIP: 2}).status_code == 302
+    r = buy(shows, 10, **{VIP: 2})                       # asks for 2, only 1 left
+    assert r.headers["Location"].endswith("/events/10")
+    assert "Only 1 VIP ticket left" in page(shows, "/events/10")
+    buy(shows, 10, **{VIP: 1})
+    html = page(shows, "/events/10")
+    assert "Sold out" in html
+    assert buy(shows, 10, **{VIP: 1}).headers["Location"].endswith("/events/10")
+    with db.engine.connect() as conn:
+        sold = conn.execute(select(func.sum(db.order_items.c.quantity))).scalar()
+    assert sold == 3                                     # never more than the 3 available
+
+
+def test_cannot_buy_for_past_cancelled_or_without_choosing(shows):
+    register_customer(shows)
+    assert buy(shows, 12, **{GA: 1}).headers["Location"].endswith("/events/12")   # cancelled
+    assert "for this show aren" in page(shows, "/events/12")
+    assert buy(shows, 1, **{GA: 1}).headers["Location"].endswith("/events/1")     # already happened
+    with db.engine.connect() as conn:
+        assert conn.execute(select(func.count()).select_from(db.orders)).scalar() == 0
+    r = buy(shows, 10)                                                       # nothing chosen
+    assert r.headers["Location"].endswith("/events/10")
+    assert "Choose how many tickets" in page(shows, "/events/10")
+    r = buy(shows, 10, **{GA: 11})                                           # over the limit
+    assert "up to 10 tickets" in page(shows, "/events/10")
+    with db.engine.connect() as conn:
+        assert conn.execute(select(func.count()).select_from(db.orders)).scalar() == 0
+
+
+def test_cannot_buy_another_shows_tier(shows):
+    register_customer(shows)
+    other_tier = tier_ids(11)[GA]
+    r = shows.post("/events/10/buy", data={"csrf_token": csrf(shows, "/events/10"),
+                                           f"qty_{other_tier}": "1"})
+    assert r.status_code == 400
+
+
+def test_only_customers_can_buy(shows):
+    assert buy(shows, 10, **{GA: 1}).headers["Location"].startswith("/login")
+    register_venue(shows, choice="2")
+    assert buy(shows, 10, **{GA: 1}).headers["Location"] == "/venue"
+
+
+def test_venue_sees_its_sales(shows):
+    register_customer(shows)
+    buy(shows, 10, **{GA: 2, RES: 1})                   # Winter Rock Fest is at venue 1
+    log_out(shows)
+    register_venue(shows, choice="1")
+    html = page(shows, "/venue")
+    assert "Tickets sold</dt><dd class=\"big\">3" in html and "$200.00" in html
+    assert "Winter Rock Fest" in html.split("<h2>Sales</h2>")[1]
+
+
+def test_listed_event_gets_the_three_tiers(client):
+    register_venue(client, choice="2")
+    list_event(client)
+    with db.engine.connect() as conn:
+        ev = conn.execute(select(db.events.c.event_id).where(db.events.c.name == "Holiday Show")).scalar()
+        tiers = conn.execute(select(db.price_tiers.c.tier_name, db.price_tiers.c.price)
+                             .where(db.price_tiers.c.event_id == ev)
+                             .order_by(db.price_tiers.c.price)).all()
+    assert [(n, float(p)) for n, p in tiers] == [(GA, 50.0), (RES, 100.0), (VIP, 150.0)]

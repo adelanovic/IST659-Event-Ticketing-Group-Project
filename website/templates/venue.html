@@ -25,6 +25,30 @@
   {% endif %}
 
   <h2>Sales</h2>
-  <p class="note">Ticket sales will appear here once orders and tickets are added to the database. Only this account can see them.</p>
+  <p class="note">Only this account can see these numbers.</p>
+  <dl class="details">
+    <div><dt>Tickets sold</dt><dd class="big">{{ "{:,}".format(sales_total.tickets) }}</dd></div>
+    <div><dt>Revenue</dt><dd class="big">{{ "${:,.2f}".format(sales_total.revenue) }}</dd></div>
+    <div><dt>Orders</dt><dd class="big">{{ "{:,}".format(sales_total.orders) }}</dd></div>
+  </dl>
+  {% if sales %}
+  <div class="table-wrap" style="margin-top:14px">
+    <table class="events">
+      <thead><tr><th>Date</th><th>Event</th><th class="num">Tickets</th><th class="num">Revenue</th></tr></thead>
+      <tbody>
+        {% for r in sales %}
+        <tr>
+          <td class="nowrap">{{ m.show_date(r.event_date) }}</td>
+          <td><a class="ev-name" href="{{ url_for('event_detail', event_id=r.event_id) }}">{{ r.name }}</a></td>
+          <td class="num">{{ "{:,}".format(r.tickets) }}</td>
+          <td class="num">{{ "${:,.2f}".format(r.revenue) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="note">No tickets sold yet.</p>
+  {% endif %}
 </section>
 {% endblock %}
