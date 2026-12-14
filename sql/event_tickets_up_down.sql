@@ -11,6 +11,9 @@ USE event_tickets;
 GO
 
 -- DOWN
+DROP PROCEDURE IF EXISTS p_buy_tickets;
+DROP VIEW IF EXISTS v_event_sales;
+DROP VIEW IF EXISTS v_tickets_left;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS price_tiers;
@@ -212,6 +215,73 @@ CREATE INDEX ix_events_event_date ON events (event_date);
 CREATE INDEX ix_event_artists_artist_id ON event_artists (artist_id);
 CREATE INDEX ix_orders_customer_id ON orders (customer_id);
 CREATE INDEX ix_order_items_price_tier_id ON order_items (price_tier_id);
+GO
+
+-- Views
+-- Tickets sold and left in each price tier
+CREATE VIEW v_tickets_left AS
+SELECT pt.price_tier_id, pt.event_id, pt.tier_name, pt.price, pt.quantity_total,
+    COALESCE(SUM(oi.quantity), 0) AS quantity_sold,
+    pt.quantity_total - COALESCE(SUM(oi.quantity), 0) AS quantity_left
+FROM price_tiers pt
+LEFT JOIN order_items oi ON oi.price_tier_id = pt.price_tier_id
+GROUP BY pt.price_tier_id, pt.event_id, pt.tier_name, pt.price, pt.quantity_total;
+GO
+
+-- Orders, tickets sold and revenue for each event
+CREATE VIEW v_event_sales AS
+SELECT e.event_id, e.venue_id, v.name AS venue_name, e.name AS event_name, e.event_date,
+    COUNT(DISTINCT oi.order_id) AS orders,
+    COALESCE(SUM(oi.quantity), 0) AS tickets_sold,
+    COALESCE(SUM(oi.quantity * oi.price_paid), 0) AS revenue
+FROM events e
+JOIN venues v ON v.venue_id = e.venue_id
+JOIN price_tiers pt ON pt.event_id = e.event_id
+LEFT JOIN order_items oi ON oi.price_tier_id = pt.price_tier_id
+GROUP BY e.event_id, e.venue_id, v.name, e.name, e.event_date;
+GO
+
+-- Procedure
+-- The team used Claude to research how locking works in SQL especially with
+-- ticketing platforms such as this one to avoid race conditions.
+-- Buys tickets in one price tier as a single order
+CREATE PROCEDURE p_buy_tickets
+    @customer_id INT,
+    @price_tier_id INT,
+    @quantity INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @quantity < 1 OR @quantity > 10
+        THROW 50002, 'Quantity must be between 1 and 10.', 1;
+
+    BEGIN TRANSACTION;
+
+    -- Lock the tier row so two buyers can't take the same tickets
+    DECLARE @price DECIMAL(10, 2), @total INT;
+    SELECT @price = price, @total = quantity_total
+    FROM price_tiers WITH (UPDLOCK, HOLDLOCK)
+    WHERE price_tier_id = @price_tier_id;
+
+    IF @price IS NULL
+        THROW 50003, 'Price tier not found.', 1;
+
+    DECLARE @sold INT = (SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE price_tier_id = @price_tier_id);
+    IF @sold + @quantity > @total
+        THROW 50004, 'Not enough tickets left in this tier.', 1;
+
+    INSERT INTO orders (customer_id) VALUES (@customer_id);
+    DECLARE @order_id INT = SCOPE_IDENTITY();
+
+    INSERT INTO order_items (order_id, price_tier_id, quantity, price_paid)
+    VALUES (@order_id, @price_tier_id, @quantity, @price);
+
+    COMMIT;
+
+    SELECT @order_id AS order_id, @quantity AS tickets, @quantity * @price AS total;
+END;
 GO
 
 -- DATA
