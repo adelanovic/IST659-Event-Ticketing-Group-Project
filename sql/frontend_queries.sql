@@ -139,3 +139,13 @@ WHERE a.email = @venue_email
 GROUP BY e.event_id, e.event_date, e.name
 ORDER BY tickets_sold DESC;
 GO
+
+-- 14. Demo accounts (no variables needed, run on its own)
+SELECT a.account_id, a.email, a.account_type, a.is_active, a.created_at, a.last_login_at,
+       c.first_name, c.last_name, v.venue_id, v.name AS manages_venue, a.password_hash
+FROM accounts a
+LEFT JOIN customers c ON c.account_id = a.account_id
+LEFT JOIN venues v ON v.account_id = a.account_id
+WHERE a.email LIKE 'demo.%@example.com'
+ORDER BY a.account_type;
+GO
